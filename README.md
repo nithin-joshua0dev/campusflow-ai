@@ -2,6 +2,12 @@
 
 Turns college announcements into personalized checklists, deadlines and relevance decisions with React + TypeScript, FastAPI and Gemini.
 
+## Live demo
+
+[Launch CampusFlow AI](https://campusflow-ai-pi.vercel.app)
+
+Explore all three sample scenarios and see personalized relevance decisions, deadlines, and interactive checklists. No API key or access code is required for public sample mode.
+
 ## Public demo and protected live AI
 
 The public demo has three sample announcements with prewritten extraction data. The actual Python relevance and checklist services calculate results for a saved student profile (or a sample profile); no Gemini call is made. Sample and live output are visibly labeled.
