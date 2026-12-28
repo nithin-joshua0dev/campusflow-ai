@@ -59,11 +59,12 @@ app.add_middleware(
     allow_origins=[config.CORS_ORIGIN],
     allow_credentials=False,
     allow_methods=["POST", "GET"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "X-CampusFlow-Access-Code"],
 )
 
 
 @app.get("/health")
+@app.get("/api/health")
 async def health_check() -> dict:
     """Health check endpoint. Returns OK when the server is running."""
     return {"status": "ok"}

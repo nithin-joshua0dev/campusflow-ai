@@ -14,7 +14,7 @@ import type { AnalyzeResponse, ApiError, StudentProfile } from "../types";
 const REQUEST_TIMEOUT_MS = 30000;
 
 const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL,
+  baseURL: import.meta.env.VITE_API_BASE_URL || "",
   timeout: REQUEST_TIMEOUT_MS,
   headers: { "Content-Type": "application/json" },
 });
@@ -28,12 +28,15 @@ const apiClient = axios.create({
 export async function analyzeAnnouncement(
   announcementText: string,
   profile: StudentProfile,
+  mode: {kind: "demo"; scenario: string} | {kind: "live"; accessCode: string},
 ): Promise<AnalyzeResponse> {
   try {
-    const response = await apiClient.post<AnalyzeResponse>("/api/v1/analyze", {
-      announcement_text: announcementText,
-      student_profile: profile,
-    });
+    const response = mode.kind === "demo"
+      ? await apiClient.post<AnalyzeResponse>("/api/v1/demo/" + encodeURIComponent(mode.scenario), profile)
+      : await apiClient.post<AnalyzeResponse>("/api/v1/analyze", {
+          announcement_text: announcementText,
+          student_profile: profile,
+        }, {headers: {"X-CampusFlow-Access-Code": mode.accessCode}});
     return response.data;
   } catch (error) {
     if (axios.isAxiosError(error)) {
@@ -47,7 +50,7 @@ export async function analyzeAnnouncement(
       // The backend responded with an error status: surface its message/code.
       if (error.response) {
         const data = error.response.data as Partial<ApiError> | undefined;
-        const detail = data?.detail ?? "The analysis failed. Please try again.";
+        const detail = typeof data?.detail === "string" ? data.detail : "The analysis failed. Check your inputs and try again.";
         const code = data?.code ?? "UNKNOWN_ERROR";
         throw new Error(`${detail} (${code})`);
       }

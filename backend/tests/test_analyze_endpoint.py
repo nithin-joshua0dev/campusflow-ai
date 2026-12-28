@@ -28,7 +28,10 @@ from app.schemas.ai_output import (
     RequiredActionItem,
 )
 
-client = TestClient(main.app, raise_server_exceptions=False)
+config.GEMINI_API_KEY = "test-placeholder-not-a-real-key"
+config.GEMINI_MODEL = "test-model-placeholder"
+config.LIVE_ACCESS_CODE = "test-only-access-code-32-characters"
+client = TestClient(main.app, raise_server_exceptions=False, headers={"X-CampusFlow-Access-Code": config.LIVE_ACCESS_CODE})
 
 # Where the endpoint reaches the AI layer (analysis_service imports ai_service).
 AI_ANALYZE_PATH = "app.services.analysis_service.ai_service.analyze"
@@ -152,3 +155,26 @@ def test_cors_header_present_for_configured_origin():
     assert (
         response.headers.get("access-control-allow-origin") == config.CORS_ORIGIN
     )
+
+
+def test_demo_uses_real_relevance_without_gemini():
+    with patch(AI_ANALYZE_PATH, new=AsyncMock()) as ai:
+        for scenario, expected in [("certification", "RELEVANT"), ("lab-records", "NOT_RELEVANT"), ("placement", "UNCERTAIN")]:
+            response = client.post("/api/v1/demo/" + scenario, json=VALID_BODY["student_profile"])
+            assert response.status_code == 200
+            assert response.json()["relevance"]["relevance_status"] == expected
+        ai.assert_not_called()
+
+
+def test_live_rejects_no_or_wrong_code_before_gemini():
+    public = TestClient(main.app, raise_server_exceptions=False)
+    with patch(AI_ANALYZE_PATH, new=AsyncMock()) as ai:
+        assert public.post("/api/v1/analyze", json=VALID_BODY).status_code == 401
+        assert public.post("/api/v1/analyze", json=VALID_BODY, headers={"X-CampusFlow-Access-Code": "wrong"}).status_code == 401
+        ai.assert_not_called()
+
+
+def test_live_disabled_without_configuration():
+    with patch.object(config, "LIVE_ACCESS_CODE", ""), patch(AI_ANALYZE_PATH, new=AsyncMock()) as ai:
+        assert client.post("/api/v1/analyze", json=VALID_BODY).status_code == 503
+        ai.assert_not_called()

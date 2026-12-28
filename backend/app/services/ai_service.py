@@ -58,14 +58,12 @@ async def analyze(announcement_text: str) -> AIExtractionResult:
         # SDK/config/schema-construction failures (e.g. an unsupported schema
         # keyword) must not escape as an unhandled 500. Log the technical detail
         # server-side (no secrets) and surface a provider error.
-        logger.error("Gemini request/config construction failed: %s", exc)
+        logger.error("Gemini request/config construction failed")
         raise AIProviderError("The AI service is currently unavailable.") from exc
 
     raw_json = response.text
 
-    # Log the raw AI response for development tracing. No student profile data
-    # is ever present here, and the API key is not logged.
-    logger.debug("Raw AI response: %s", raw_json)
+    # Do not log announcement content or model output.
 
     # Prefer the SDK's parsed structured response when available; otherwise fall
     # back to parsing the raw JSON text into the provider model. Then convert to
@@ -81,9 +79,7 @@ async def analyze(announcement_text: str) -> AIExtractionResult:
     except ValidationError as exc:
         # Diagnostic logging for parse failures only. Log the validation error
         # and a truncated raw response to aid debugging. No secrets are logged.
-        logger.error("AI output failed schema validation: %s", exc)
-        if raw_json:
-            logger.error("Truncated raw AI response: %s", raw_json[:1000])
+        logger.error("AI output failed schema validation")
         raise AIParseError(
             "The AI service returned data that could not be understood."
         ) from exc
