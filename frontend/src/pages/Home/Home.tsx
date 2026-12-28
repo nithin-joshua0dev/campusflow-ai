@@ -30,6 +30,13 @@ import type {
 import styles from "./Home.module.css";
 
 const STORAGE_KEY = "campusflow_profile";
+const SAMPLE_PROFILE: StudentProfile = { name: "Demo Student", department: "CSE", specialization: "AI", year: 2, section: "A" };
+const SAMPLES = {
+  certification: { label: "AI certification", text: "All second-year CSE AI students must register for the AI certification examination before September 30. Registration is mandatory and opens on the college portal this week. Late registrations will not be accepted." },
+  "lab-records": { label: "Laboratory records", text: "All first-year ECE students must submit their laboratory records to the department office by the end of this week. Records submitted after the deadline will incur a penalty." },
+  placement: { label: "Placement drive", text: "All eligible students must register for the upcoming placement drive by October 15. Eligibility will be communicated separately. Interested students should keep their documents ready." },
+} as const;
+type Scenario = keyof typeof SAMPLES;
 
 // Read a previously saved profile from localStorage (frontend-only, no auth).
 function loadSavedProfile(): StudentProfile | null {
@@ -47,6 +54,10 @@ function Home() {
   const [profile, setProfile] = useState<StudentProfile | null>(loadSavedProfile);
   // Raw announcement text pasted by the student.
   const [announcementText, setAnnouncementText] = useState<string>("");
+  const [mode, setMode] = useState<"demo" | "live">("demo");
+  const [scenario, setScenario] = useState<Scenario>("certification");
+  const [accessCode, setAccessCode] = useState("");
+  const [resultMode, setResultMode] = useState<"demo" | "live">("demo");
   // Whether an analysis request is in flight.
   const [isLoading, setIsLoading] = useState<boolean>(false);
   // User-friendly error message, or null when there is no error.
@@ -63,11 +74,16 @@ function Home() {
 
   async function handleSubmit() {
     // Trim immediately before validating and sending (FR-01).
-    const trimmed = announcementText.trim();
+    const trimmed = mode === "demo" ? SAMPLES[scenario].text : announcementText.trim();
+    const activeProfile = mode === "demo" ? (profile ?? SAMPLE_PROFILE) : profile;
 
     // Block submission on invalid input; show a validation error, no API call.
-    if (!profile) {
+    if (!activeProfile) {
       setError("Please fill in and save your profile before analysing.");
+      return;
+    }
+    if (mode === "live" && !accessCode.trim()) {
+      setError("Enter the live AI access code, or switch to the public sample demo.");
       return;
     }
     if (trimmed.length < MIN_LENGTH) {
@@ -85,7 +101,8 @@ function Home() {
     setError(null);
     setResult(null);
     try {
-      const response = await analyzeAnnouncement(trimmed, profile);
+      const response = await analyzeAnnouncement(trimmed, activeProfile, mode === "demo" ? {kind: "demo", scenario} : {kind: "live", accessCode: accessCode.trim()});
+      setResultMode(mode);
       setResult(response);
       setChecklist(response.checklist);
     } catch (err) {
@@ -120,18 +137,43 @@ function Home() {
           <p>
             {profile
               ? `Saved profile: ${profile.name}`
-              : "No profile saved yet."}
+              : "No profile saved yet. Demo uses CSE AI, Year 2, Section A."}
           </p>
         </section>
       </aside>
 
       <main className={styles.main}>
         <section className={styles.section} aria-label="Announcement input">
-          <AnnouncementInput
+          <div className={styles.modeBox}>
+            <label htmlFor="analysis-mode">Analysis mode</label>
+            <select id="analysis-mode" value={mode} disabled={isLoading} onChange={(e) => {
+              setMode(e.target.value as "demo" | "live"); setResult(null); setError(null); setAccessCode("");
+            }}>
+              <option value="demo">Public sample demo (free)</option>
+              <option value="live">Protected live Gemini AI</option>
+            </select>
+            {mode === "demo" ? (
+              <>
+                <p>Choose a sample to explore the relevance engine. Extraction is prewritten; no live AI call is made. Uses your saved profile or the sample profile.</p>
+                <label htmlFor="demo-scenario">Sample announcement</label>
+                <select id="demo-scenario" value={scenario} disabled={isLoading} onChange={(e) => {setScenario(e.target.value as Scenario); setResult(null); setError(null);}}>
+                  {Object.entries(SAMPLES).map(([key, sample]) => <option key={key} value={key}>{sample.label}</option>)}
+                </select>
+                <blockquote>{SAMPLES[scenario].text}</blockquote>
+              </>
+            ) : (
+              <>
+                <p>Live AI sends the announcement text to Gemini. Use sample or non-sensitive announcements only. A code from the project owner is required.</p>
+                <label htmlFor="live-access">Live AI access code</label>
+                <input id="live-access" type="password" autoComplete="off" value={accessCode} disabled={isLoading} onChange={(e) => setAccessCode(e.target.value)} />
+              </>
+            )}
+          </div>
+          {mode === "live" && <AnnouncementInput
             value={announcementText}
             onChange={setAnnouncementText}
             disabled={isLoading}
-          />
+          />}
           <button
             type="button"
             onClick={handleSubmit}
@@ -156,6 +198,7 @@ function Home() {
           {!isLoading && !error && result && (
             <>
               {/* PersonalizedDecisionSummary is always first (FR-15). */}
+              <p role="status">{resultMode === "demo" ? "Sample extraction · actual relevance and checklist calculation" : "Live Gemini extraction"}</p>
               <PersonalizedDecisionSummary relevance={result.relevance} />
               <WhatChangedSection
                 summary={result.analysis.summary}

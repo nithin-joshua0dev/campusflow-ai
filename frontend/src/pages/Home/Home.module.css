@@ -49,3 +49,7 @@
     grid-template-columns: 1fr;
   }
 }
+
+.modeBox { display: grid; gap: .65rem; margin-bottom: 1rem; }
+.modeBox select, .modeBox input { width: 100%; padding: .65rem; border: 1px solid #ccd3dc; border-radius: 6px; font: inherit; }
+.modeBox blockquote { padding: .9rem; margin: 0; background: #f2f6fa; border-left: 3px solid #477aa5; line-height: 1.6; }

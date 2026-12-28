@@ -1,71 +1,39 @@
 # CampusFlow AI
 
-CampusFlow AI turns long, dense college announcements into a personalized,
-actionable checklist for a specific student. You paste an announcement and fill
-in your profile (department, specialization, year, section); the backend uses
-Google Gemini to extract structured information (what changed, who is affected,
-deadlines, required actions, priority), then deterministically decides whether
-the announcement is **relevant**, **not relevant**, or **needs review** for you
-and generates a tailored checklist — so you know exactly what to do, and by when.
+Turns college announcements into personalized checklists, deadlines and relevance decisions with React + TypeScript, FastAPI and Gemini.
 
----
+## Public demo and protected live AI
 
-## Prerequisites
+The public demo has three sample announcements with prewritten extraction data. The actual Python relevance and checklist services calculate results for a saved student profile (or a sample profile); no Gemini call is made. Sample and live output are visibly labeled.
 
-- **Node.js 18+**
-- **Python 3.11+**
-- **A Google Gemini API key**
+Live AI accepts arbitrary announcement text, requires a server-validated access code and calls Gemini for structured extraction. The student profile is not sent to Gemini. Do not submit sensitive announcements. The access code is held in browser memory only; it is not saved to localStorage. Share the code only with trusted testers and rotate it when needed. Provider quota limits still apply; this is a protected portfolio demo, not production account authentication.
 
----
+## Deploy to Vercel
 
-## Backend setup
+1. Import this repository with root directory `./` and Services preset. The root `vercel.json` routes /api to FastAPI and everything else to Vite.
+2. Public sample mode needs no environment variables.
+3. To enable live AI, set the following **server-only** environment variables in Vercel Production (never prefix them with VITE_):
+   - `GEMINI_API_KEY`: a dedicated Gemini API key
+   - `GEMINI_MODEL`: a model available to that key with structured JSON output
+   - `LIVE_ACCESS_CODE`: a random secret of at least 32 characters (generate with `python -c "import secrets; print(secrets.token_urlsafe(32))"`)
+4. Use a provider project with restricted quotas, monitor consumption and avoid enabling billing if you want to avoid unexpected API charges. Redeploy after changing variables.
+5. Verify /api/health, all three demo scenarios, rejected missing/wrong access codes, and a valid live AI request using sample text.
 
-```
+## Local development
+
+Use Node 22+ and Python 3.11+. In separate terminals:
+
+```sh
 cd backend
 pip install -r requirements.txt
-cp .env.example .env  # add your GEMINI_API_KEY and GEMINI_MODEL
+# Optional: copy .env.example to .env and configure live AI
 uvicorn main:app --reload
 ```
 
-The backend runs at `http://localhost:8000`. Its single MVP endpoint is
-`POST /api/v1/analyze`, plus a `GET /health` check.
-
-> **Note:** `GEMINI_MODEL` must be set in `backend/.env` — the model name is
-> never hardcoded in source. `backend/.env` is git-ignored; use
-> `backend/.env.example` as the template.
-
----
-
-## Frontend setup
-
-```
+```sh
 cd frontend
-npm install
-# create .env with VITE_API_BASE_URL=http://localhost:8000
+npm ci
 npm run dev
 ```
 
-The frontend dev server runs at `http://localhost:5173` and talks only to the
-backend API (never to Gemini directly). Your student profile is stored in the
-browser's `localStorage` — there is no login and no server-side profile storage.
-
----
-
-## Environment variables
-
-**backend/.env**
-
-```
-GEMINI_API_KEY=your_key_here
-GEMINI_MODEL=gemini-2.0-flash
-CORS_ORIGIN=http://localhost:5173
-```
-
-**frontend/.env**
-
-```
-VITE_API_BASE_URL=http://localhost:8000
-```
-
-Never commit `.env` files — they are listed in `.gitignore`. Only the
-`.env.example` template is committed.
+The frontend development proxy routes /api to localhost:8000. For another backend origin, set VITE_API_BASE_URL and configure CORS_ORIGIN on the backend. API keys and access codes must never be committed. Sample demos work without any secrets.
